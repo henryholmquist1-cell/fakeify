@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fakely Pro Dashboard</title>
+
+    <style>
+        :root {
+            --bg-dark: #1a1a1a;
+            --bg-panel: #ffffff;
+            --bg-card: #f6f6f7;
+            --text-primary: #000000;
+            --text-secondary: #6d7175;
+            --text-metric-label-gray: #707070;
+            --text-metric-value-gray: #8c9196;
+            --text-positive: #008060;
+            --border-color: #ebebeb;
+            --font-family: -apple-system, BlinkMacSystemFont, "San Francisco", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--font-family); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+        body { background-color: #000; display: flex; justify-content: center; min-height: 100vh; overflow-x: hidden; }
+        
+        /* Class applied to body to lock scroll when editing graph */
+        body.scroll-lock { overflow: hidden; position: fixed; width: 100%; }
+
+        .mobile-container { width: 100%; max-width: 414px; background: #000; position: relative; padding-bottom: 100px; touch-action: manipulation; }
+
+        /* EDITABLE STYLING */
+        [data-editable] { cursor: pointer; user-select: none; }
+        .edit-input { background: #f0f2f4; border: 1px solid #2c6ecb; border-radius: 4px; color: inherit; font-family: inherit; font-weight: inherit; outline: none; width: 100%; font-size: 16px; transform: scale(0.9); transform-origin: left center; }
+
+        /* HEADER */
+        .header { display: flex; justify-content: space-between; align-items: center; padding: 20px 20px 14px 20px; }
+        .logo-area { display: flex; align-items: center; gap: 10px; }
+        .logo-icon { width: 26px; height: 26px; background: #eb3b3b; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; font-weight: 800; overflow: hidden; background-size: cover; background-position: center; }
+        .logo-text { color: white; font-size: 20px; font-weight: 700; }
+        .header-actions { display: flex; align-items: center; gap: 16px; }
+        .header-icon { width: 22px; height: 22px; opacity: 0.9; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; background: #e67e22; display: flex; align-items: center; justify-content: center; color: white; font-size: 13px; font-weight: 600; }
+
+        /* MAIN PANEL */
+        .main-panel { background: white; border-radius: 28px 28px 0 0; width: 100%; padding: 24px 16px; }
+
+        /* METRICS */
+        .metrics-grid { display: grid; grid-template-columns: 2.3fr 1.1fr 1fr; column-gap: 12px; margin-bottom: 24px; }
+        .metric-label { font-size: 11.5px; font-weight: 600; color: var(--text-primary); margin-bottom: 5px; }
+        .metric-label.secondary { color: var(--text-metric-label-gray); font-weight: 500; }
+        .metric-value-large { font-size: 22px; font-weight: 700; letter-spacing: -0.6px; color: var(--text-primary); }
+        .metric-value-gray { font-size: 22px; font-weight: 700; color: var(--text-metric-value-gray); letter-spacing: -0.6px; }
+        .metric-trend { font-size: 14px; font-weight: 700; color: var(--text-positive); margin-top: 4px; display: inline-block; }
+
+        /* CHART CONTAINER */
+        .chart-container { width: 100%; height: 160px; position: relative; user-select: none; touch-action: pan-y; }
+        .chart-container.editing-active { touch-action: none; } /* Complete touch override */
+
+        .y-axis { position: absolute; left: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--text-secondary); pointer-events: none; }
+        .chart-svg { position: absolute; left: 45px; width: calc(100% - 45px); height: 100%; overflow: visible; }
+        .x-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-left: 45px; margin-top: 10px; margin-bottom: 24px; pointer-events: none; }
+
+        /* DRAG HANDLES */
+        #handles-group { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        #handles-group.visible { opacity: 1; pointer-events: all; }
+        .graph-handle { fill: white; stroke: #006cc3; stroke-width: 3; pointer-events: none; }
+        .hit-target { fill: transparent; cursor: ns-resize; } /* The large invisible hitbox */
+        .dragging .graph-handle { r: 10; fill: #006cc3; stroke-width: 0; }
+
+        /* MENU TILES & OFFER */
+        .controls-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .control-group { display: flex; gap: 8px; }
+        .control-btn { border: 1px solid #d2d5d8; background: transparent; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--text-primary); display: flex; align-items: center; gap: 6px; }
+        .btn-icon-small { width: 11px; height: 11px; margin-left: 2px; opacity: 0.8; }
+        .reports-icon { width: 15px; height: 15px; opacity: 0.9; }
+        .cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 24px; }
+        .info-card { background: var(--bg-card); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; min-height: 72px; }
+        .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .card-number { font-size: 17px; font-weight: 700; color: var(--text-primary); }
+        .card-label { font-size: 11px; color: #202223; line-height: 1.2; font-weight: 400; }
+        .card-icon { width: 18px; height: 18px; opacity: 0.8; }
+        .offer-section { border-top: 1px solid var(--border-color); padding-top: 20px; }
+        .offer-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+        .offer-title { font-size: 16px; font-weight: 700; line-height: 1.3; max-width: 90%; }
+        .offer-body { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; gap: 16px; }
+        .offer-text { font-size: 14px; color: var(--text-secondary); line-height: 1.5; }
+        .offer-image-container { flex-shrink: 0; width: 130px; height: 86px; border-radius: 12px; overflow: hidden; border: 1px solid #e0e0e0; }
+        .offer-image-container img { width: 100%; height: 100%; object-fit: cover; }
+        .btn-primary { width: 100%; background: white; border: 1px solid #d2d5d8; padding: 14px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+        .bottom-nav-container { position: fixed; bottom: 24px; left: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 18px; z-index: 100; }
+        .nav-circle, .nav-pill { background: white; box-shadow: 0 10px 26px rgba(0,0,0,0.14); display: flex; align-items: center; justify-content: center; }
+        .nav-circle { width: 66px; height: 66px; border-radius: 50%; }
+        .nav-pill { height: 66px; border-radius: 34px; padding: 0 10px; gap: 6px; }
+        .nav-item { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .nav-item.active { background: #f0f2f4; }
+        .nav-icon { width: 28px; height: 28px; }
+    </style>
+</head>
+<body>
+
+<input type="file" id="avatar-upload" accept="image/*" style="display: none;">
+
+<div class="mobile-container">
+    <header class="header">
+        <div class="logo-area">
+            <div class="logo-icon" data-editable data-type="image">u</div>
+            <div class="logo-text" data-editable>Fakely Pro</div>
+        </div>
+        <div class="header-actions">
+            <img src="icons/NotificationIcon.svg" class="header-icon" alt="">
+            <div class="avatar" data-editable data-limit="2" data-uppercase="true">FP</div>
+        </div>
+    </header>
+
+    <main class="main-panel">
+        <div class="controls-row">
+            <div class="control-group">
+                <button class="control-btn">Last 30 days <img src="icons/ChevronDownIcon.svg" class="btn-icon-small" alt=""></button>
+                <button class="control-btn">• Live View</button>
+            </div>
+            <button class="control-btn"><img src="icons/SearchResourceIcon.svg" class="reports-icon" alt=""> Reports</button>
+        </div>
+
+        <div class="metrics-grid">
+            <div><div class="metric-label">Total sales</div><div class="metric-value-large" data-editable>€1.726.176,67</div><div class="metric-trend" data-editable>↗ 292%</div></div>
+            <div><div class="metric-label secondary">Orders</div><div class="metric-value-gray" data-editable>35.033</div><div class="metric-trend" data-editable>↗ 77%</div></div>
+            <div><div class="metric-label secondary">Conversion</div><div class="metric-value-gray" data-editable>10.0%</div><div class="metric-trend" data-editable>↗ 26%</div></div>
+        </div>
+
+        <!-- GRAPH AREA -->
+        <div class="chart-container" id="graph-area">
+            <div class="y-axis"><span>€75.0K</span><span>€50.3K</span><span>€24.8K</span><span>€0</span></div>
+            <svg class="chart-svg" id="dynamic-svg" viewBox="0 0 320 180" preserveAspectRatio="none">
+                <line x1="0" y1="0" x2="320" y2="0" stroke="#f0f0f0" stroke-width="1"/>
+                <line x1="0" y1="60" x2="320" y2="60" stroke="#f0f0f0" stroke-width="1"/>
+                <line x1="0" y1="120" x2="320" y2="120" stroke="#f0f0f0" stroke-width="1"/>
+                <path id="dashed-path" fill="none" />
+                <path id="blue-path" fill="none" />
+                <g id="handles-group"></g>
+            </svg>
+        </div>
+
+        <div class="x-axis"><span>Apr 10</span><span>Apr 25</span><span>May 9</span></div>
+
+        <!-- MENU CARDS -->
+        <div class="cards-grid">
+            <div class="info-card"><div class="card-top"><span class="card-number" data-editable data-type="card">50+</span><img src="icons/OrderFilledIcon 1.svg" class="card-icon"></div><div class="card-label">Orders to fulfil</div></div>
+            <div class="info-card"><div class="card-top"><span class="card-number" data-editable data-type="card">48</span><img src="icons/PaymentIcon 1.svg" class="card-icon"></div><div class="card-label">Payments to capture</div></div>
+            <div class="info-card"><div class="card-top"><span class="card-number" data-editable data-type="card">39</span><img src="icons/PackageReturnedIcon 1.svg" class="card-icon"></div><div class="card-label">Return requests</div></div>
+            <div class="info-card"><div class="card-top"><span class="card-number" data-editable data-type="card">50+</span><img src="icons/AlertTriangleIcon 1.svg" class="card-icon"></div><div class="card-label">High risk orders</div></div>
+            <div class="info-card"><div class="card-top"><span class="card-number" data-editable data-type="card">38</span><img src="icons/MoneyNoneIcon 1.svg" class="card-icon"></div><div class="card-label">Chargebacks</div></div>
+            <div class="info-card"><div class="card-top"><span class="card-number" data-editable data-type="card">50+</span><img src="icons/OrderIcon 1.svg" class="card-icon"></div><div class="card-label">Orders with block...</div></div>
+        </div>
+
+        <div class="offer-section">
+            <div class="offer-header"><div class="offer-title">Offer: Try the Plus plan at your current monthly platform fee</div><div style="font-weight:bold; letter-spacing:1px; color:#6d7175;">...</div></div>
+            <div class="offer-body">
+                <div class="offer-text">Get access to two months of Plus-exclusive features like B2B, Audiences, and priority support at your current monthly platform fee.</div>
+                <div class="offer-image-container"><img src="icons/OfferBanner.png" alt="Plus Offer"></div>
+            </div>
+            <button class="btn-primary">Start 2-month trial</button>
+        </div>
+    </main>
+</div>
+
+<div class="bottom-nav-container">
+    <div class="nav-circle"><img src="icons/SearchIcon 1.svg" class="nav-icon"></div>
+    <div class="nav-pill">
+        <div class="nav-item active"><img src="icons/HomeFilledIcon 1.svg" class="nav-icon"></div>
+        <div class="nav-item"><img src="icons/ProductIcon 1.svg" class="nav-icon"></div>
+        <div class="nav-item"><img src="icons/MenuIcon 1.svg" class="nav-icon"></div>
+    </div>
+    <div class="nav-circle"><img src="icons/SidekickIcon 1.svg" class="nav-icon"></div>
+</div>
+
+<script>
+    /* GRAPH LOGIC */
+    let blueGraphData = [135, 70, 150, 95, 20, 60, 90, 35];
+    const blueSettings = { color: "#006cc3", width: 5, tension: 0.4 };
+    const dashedGraphData = [120, 150, 115, 90, 120, 145, 95, 80, 100];
+    const dashedSettings = { color: "#d2d5d8", width: 3, tension: 0.5, dashArray: "6 6" };
+
+    let activeHandle = null;
+    let isEditingGraph = false;
+
+    function createSmoothPath(data, tension) {
+        if (data.length < 2) return "";
+        const width = 320; const xStep = width / (data.length - 1);
+        let path = `M 0 ${data[0]}`;
+        for (let i = 0; i < data.length - 1; i++) {
+            const x1 = i * xStep, y1 = data[i], x2 = (i + 1) * xStep, y2 = data[i+1];
+            const cp1x = x1 + (x2 - x1) * tension, cp2x = x2 - (x2 - x1) * tension;
+            path += ` C ${cp1x} ${y1}, ${cp2x} ${y2}, ${x2} ${y2}`;
+        }
+        return path;
+    }
+
+    function renderGraphs() {
+        document.getElementById('blue-path').setAttribute('d', createSmoothPath(blueGraphData, blueSettings.tension));
+        document.getElementById('blue-path').setAttribute('stroke', blueSettings.color);
+        document.getElementById('blue-path').setAttribute('stroke-width', blueSettings.width);
+        document.getElementById('blue-path').setAttribute('stroke-linecap', 'round');
+
+        document.getElementById('dashed-path').setAttribute('d', createSmoothPath(dashedGraphData, dashedSettings.tension));
+        document.getElementById('dashed-path').setAttribute('stroke', dashedSettings.color);
+        document.getElementById('dashed-path').setAttribute('stroke-width', dashedSettings.width);
+        document.getElementById('dashed-path').setAttribute('stroke-dasharray', dashedSettings.dashArray);
+
+        const group = document.getElementById('handles-group');
+        group.innerHTML = '';
+        const xStep = 320 / (blueGraphData.length - 1);
+        blueGraphData.forEach((y, i) => {
+            const container = document.createElementNS("http://www.w3.org/2000/svg", "g");
+            
+            // 1. Visible Circle
+            const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            circle.setAttribute('cx', i * xStep); circle.setAttribute('cy', y); circle.setAttribute('r', 7);
+            circle.setAttribute('class', 'graph-handle');
+            
+            // 2. Large Invisible Hit Target (Hitbox)
+            const target = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            target.setAttribute('cx', i * xStep); target.setAttribute('cy', y); target.setAttribute('r', 25);
+            target.setAttribute('class', 'hit-target');
+            
+            const startDrag = (e) => { 
+                if(!isEditingGraph) return;
+                activeHandle = i; 
+                container.classList.add('dragging'); 
+                document.getElementById('graph-area').classList.add('editing-active');
+                e.stopPropagation(); e.preventDefault(); // REFINED PROPAGATION
+            };
+            
+            target.addEventListener('mousedown', startDrag);
+            target.addEventListener('touchstart', startDrag, { passive: false });
+            
+            container.appendChild(circle);
+            container.appendChild(target);
+            group.appendChild(container);
+        });
+    }
+
+    /* TOGGLE EDIT LOGIC */
+    let lastTap = 0;
+    const graphArea = document.getElementById('graph-area');
+
+    function setEditMode(state) {
+        isEditingGraph = state;
+        document.getElementById('handles-group').classList.toggle('visible', state);
+        document.body.classList.toggle('scroll-lock', state);
+    }
+
+    // Toggle on double click/tap
+    const handleDouble = (e) => {
+        let now = new Date().getTime();
+        if ((now - lastTap < 350 && now - lastTap > 0) || e.type === 'dblclick') {
+            setEditMode(true);
+            e.preventDefault();
+        }
+        lastTap = now;
+    };
+
+    graphArea.addEventListener('dblclick', handleDouble);
+    graphArea.addEventListener('touchstart', handleDouble);
+
+    // Click singular anywhere on graph (not a dot) to hide
+    graphArea.addEventListener('click', (e) => {
+        // Only hide if we aren't clicking a dot hitbox
+        if(isEditingGraph && !e.target.classList.contains('hit-target')) {
+            setEditMode(false);
+        }
+    });
+
+    /* DRAG ENGINE */
+    window.addEventListener('mousemove', drag);
+    window.addEventListener('touchmove', drag, { passive: false });
+    window.addEventListener('mouseup', stop);
+    window.addEventListener('touchend', stop);
+
+    function drag(e) {
+        if (activeHandle === null) return;
+        const rect = document.getElementById('dynamic-svg').getBoundingClientRect();
+        const y = e.touches ? e.touches[0].clientY : e.clientY;
+        let relY = (y - rect.top) * (180 / rect.height);
+        blueGraphData[activeHandle] = Math.max(0, Math.min(180, relY));
+        renderGraphs();
+        if(e.cancelable) e.preventDefault();
+    }
+
+    function stop() { 
+        activeHandle = null; 
+        document.querySelectorAll('g').forEach(g => g.classList.remove('dragging'));
+        document.getElementById('graph-area').classList.remove('editing-active');
+    }
+
+    /* GENERAL EDITING LOGIC (Text/Images) */
+    document.querySelectorAll('[data-editable]').forEach(el => {
+        let lastT = 0;
+        const triggerEdit = function() {
+            if (this.dataset.type === 'image') {
+                const up = document.getElementById('avatar-upload');
+                up.onchange = (e) => {
+                    const f = e.target.files[0];
+                    if(f) { const r = new FileReader(); r.onload=(ev)=>{this.style.backgroundImage=`url(${ev.target.result})`;this.innerText='';};r.readAsDataURL(f); }
+                };
+                up.click(); return;
+            }
+            if (this.querySelector('input')) return;
+            const oldVal = this.innerText;
+            const input = document.createElement('input');
+            input.type = 'text'; input.value = oldVal; input.className = 'edit-input';
+            if (this.dataset.limit) input.maxLength = this.dataset.limit;
+            const finish = () => {
+                let v = input.value.trim();
+                if(this.dataset.uppercase) v = v.toUpperCase();
+                if(this.dataset.type === 'card'){ const n = parseInt(v.replace(/\D/g,'')); if(!isNaN(n)) v=n>50?'50+':n.toString(); }
+                this.innerText = v || oldVal;
+            };
+            input.onblur = finish; input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+            this.innerHTML = ''; this.appendChild(input); input.focus(); input.select();
+        };
+
+        el.addEventListener('dblclick', triggerEdit);
+        el.addEventListener('touchstart', function(e) {
+            let now = new Date().getTime();
+            if (now - lastT < 350 && now - lastT > 0) { triggerEdit.call(this); e.preventDefault(); }
+            lastT = now;
+        });
+    });
+
+    window.onload = renderGraphs;
+</script>
+
+</body>
+</html>
